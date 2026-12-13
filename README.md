@@ -144,6 +144,8 @@ FRONTEND_URL=http://localhost:5173
 
 **Env file.** Copy `deploy.env.example` to a path outside git (`chmod 600`) and fill in `JWT_SECRET` (`openssl rand -hex 32`), `FRONTEND_URL` (the public origin) and `SMTP_*` / `MAIL_FROM`. Set `TRUST_PROXY=1` behind one proxy so rate limits see each Roommate's own IP. In production the server refuses to start without `JWT_SECRET` and `MONGODB_URI`.
 
+**Public hostname behind Cloudflare Access.** Set `PUBLIC_URL` to the public origin (e.g. `https://chores.arcanumhernandez.com`). Emails for requests that arrive on that hostname link to it; all others use `FRONTEND_URL`; CORS allows both. For a `cloudflared` container on the docker bridge, set `GATEWAY_ADDR` (and optionally `GATEWAY_PORT`, default 8458) in the compose `.env` to the bridge gateway address (172.18.0.1 on Arcanum) so the tunnel's origin is `http://<GATEWAY_ADDR>:<GATEWAY_PORT>`. That address is not on the LAN; never set it to `0.0.0.0`. The session token travels in the response body, not a cookie, so there is no cookie to mark `Secure`; `TRUST_PROXY=1` is the only proxy header the app trusts. Sign-in locks an account for 15 minutes after 10 wrong passwords (and an address after 40).
+
 **Variables for `docker compose`:**
 
 | Variable | Default | What |

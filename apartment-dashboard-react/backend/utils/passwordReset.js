@@ -10,13 +10,13 @@ const TOKEN_TTL_MS = 60 * 60 * 1000
  * Give the user a fresh reset token, save it and email the link.
  * Any earlier reset link stops working.
  */
-export const sendPasswordResetEmail = async (user) => {
+export const sendPasswordResetEmail = async (user, baseUrl) => {
   const token = crypto.randomBytes(32).toString('base64url')
   user.passwordResetTokenHash = hashToken(token)
   user.passwordResetExpires = new Date(Date.now() + TOKEN_TTL_MS)
   await user.save()
 
-  const link = frontendLink(`/reset-password?token=${token}`)
+  const link = frontendLink(`/reset-password?token=${token}`, baseUrl)
 
   await send({
     to: user.email,
@@ -30,13 +30,13 @@ export const sendPasswordResetEmail = async (user) => {
  * Email a reset link to every account matching the username or email, but only
  * where the email is verified, so a link never goes to an address nobody proved.
  */
-export const requestPasswordReset = async (User, identifier) => {
+export const requestPasswordReset = async (User, identifier, baseUrl) => {
   const value = identifier.trim()
   const users = await User.find({
     emailVerified: true,
     $or: [{ username: value }, { email: value.toLowerCase() }]
   })
-  for (const user of users) await sendPasswordResetEmail(user)
+  for (const user of users) await sendPasswordResetEmail(user, baseUrl)
 }
 
 /**

@@ -11,13 +11,13 @@ export const hashToken = (token) => crypto.createHash('sha256').update(token).di
  * Give the user a fresh verification token, save it and email the link.
  * Any earlier link stops working.
  */
-export const sendVerificationEmail = async (user) => {
+export const sendVerificationEmail = async (user, baseUrl) => {
   const token = crypto.randomBytes(32).toString('base64url')
   user.emailVerificationTokenHash = hashToken(token)
   user.emailVerificationExpires = new Date(Date.now() + TOKEN_TTL_MS)
   await user.save()
 
-  const link = frontendLink(`/verify-email?token=${token}`)
+  const link = frontendLink(`/verify-email?token=${token}`, baseUrl)
 
   await send({
     to: user.email,

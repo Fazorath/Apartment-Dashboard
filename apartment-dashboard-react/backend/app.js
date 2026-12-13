@@ -10,6 +10,7 @@ import adminRoutes from './routes/admin.js'
 import displayRoutes from './routes/display.js'
 import { authenticateToken, requireAdmin } from './middleware/auth.js'
 import { appleReturn } from './utils/appleOAuth.js'
+import { siteUrlFor } from './utils/emailLinks.js'
 
 // TRUST_PROXY is a hop count ("1" for one reverse proxy) or any other value Express accepts
 const parseTrustProxy = (value) => {
@@ -36,6 +37,12 @@ export const buildApp = (env = process.env) => {
     message: 'Too many requests from this IP, please try again later.'
   })
 
+  // Emails link back to whichever hostname the Roommate is using
+  app.use((req, res, next) => {
+    req.siteUrl = siteUrlFor(req, env)
+    next()
+  })
+
   // Middleware
   // Only the API is limited: a page load fetches many assets and Docker polls /api/health
   app.use('/api', limiter)
@@ -44,6 +51,7 @@ export const buildApp = (env = process.env) => {
   // Allow multiple dev origins
   const allowedOrigins = [
     env.FRONTEND_URL,
+    env.PUBLIC_URL,
     'http://localhost:5173',
     'http://localhost:5174',
     'http://localhost:5175',
