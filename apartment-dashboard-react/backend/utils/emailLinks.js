@@ -14,7 +14,9 @@ export const frontendLink = (path, base) => `${(base || process.env.FRONTEND_URL
 export const siteUrlFor = (req, env = process.env) => {
   if (env.PUBLIC_URL) {
     try {
-      if (req.hostname === new URL(env.PUBLIC_URL).hostname) return env.PUBLIC_URL
+      // The Host header as sent to this app, not req.hostname, which would believe a forged X-Forwarded-Host
+      const host = String(req.headers?.host ?? '').toLowerCase().replace(/:\d+$/, '')
+      if (host === new URL(env.PUBLIC_URL).hostname) return env.PUBLIC_URL
     } catch { /* a malformed PUBLIC_URL never matches */ }
   }
   return env.FRONTEND_URL || undefined

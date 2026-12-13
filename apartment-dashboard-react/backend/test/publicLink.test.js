@@ -44,6 +44,13 @@ describe('links in emails follow the hostname the request came in on', () => {
     expect(mailTo(`${username}@example.com`).text).not.toContain('evil.example.net')
   })
 
+  it('does not let a forged X-Forwarded-Host switch a tailnet request to the public URL', async () => {
+    const username = `publink${++n}`
+    await request(app).post('/api/auth/register').set('Host', 'chores.lab.example.com').set('X-Forwarded-Host', 'chores.example.com')
+      .send({ username, password: PASSWORD, apartmentCode: 'AL420', email: `${username}@example.com` })
+    expect(mailTo(`${username}@example.com`).text).toContain(`${TAILNET}/verify-email?token=`)
+  })
+
   it('puts the public URL in a password reset link too', async () => {
     const { email, username } = await register('chores.example.com')
     const token = mailTo(email).text.match(/verify-email\?token=([A-Za-z0-9_-]+)/)[1]
