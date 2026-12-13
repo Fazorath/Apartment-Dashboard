@@ -13,6 +13,10 @@ services:
       MONGODB_URI: mongodb://mongo:27017
     ports:
       - "${BIND_ADDR:-127.0.0.1}:${APP_PORT:-8457}:3000"
+      # Second listener for the cloudflared container, which reaches the host through the
+      # docker bridge gateway. Set GATEWAY_ADDR (172.18.0.1 on Arcanum) to turn it on;
+      # unset it stays on loopback. Never 0.0.0.0 or the shared 100.72.0.0/13 address.
+      - "${GATEWAY_ADDR:-127.0.0.1}:${GATEWAY_PORT:-8458}:3000"
     depends_on:
       mongo:
         condition: service_healthy

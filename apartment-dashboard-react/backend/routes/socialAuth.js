@@ -177,7 +177,7 @@ export default function mountSocialSignIn(router, provider, { sessionUser, start
         apartmentName: apartment
       })
       await user.save()
-      if (user.email && !user.emailVerified) await trySendVerificationEmail(user)
+      if (user.email && !user.emailVerified) await trySendVerificationEmail(user, req.siteUrl)
 
       res.status(201).json({
         success: true,

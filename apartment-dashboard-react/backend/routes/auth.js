@@ -24,9 +24,9 @@ import mountSocialSignIn from './socialAuth.js'
 const router = express.Router()
 
 // A mail outage shouldn't block sign-up; the roommate can resend from settings
-const trySendVerificationEmail = async (user) => {
+const trySendVerificationEmail = async (user, baseUrl) => {
   try {
-    await sendVerificationEmail(user)
+    await sendVerificationEmail(user, baseUrl)
   } catch (error) {
     console.error('Verification email error:', error)
   }
@@ -63,6 +63,28 @@ const passwordResetLimiter = rateLimit({
   standardHeaders: 'draft-7',
   legacyHeaders: false,
   message: { error: 'Too many attempts. Try again in a few minutes.' }
+})
+
+// Wrong passwords, counted per account and per address. Successful sign-ins don't count.
+// The account budget stops guessing at one roommate however many addresses it comes from;
+// the address budget stops one client sweeping through usernames.
+const loginAccountLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  keyGenerator: (req) => `login:${String(req.body?.username ?? '').trim().toLowerCase()}`,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many failed sign-ins for this account. Try again in a few minutes.' }
+})
+
+const loginIpLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 40,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { error: 'Too many failed sign-ins. Try again in a few minutes.' }
 })
 
 // The user as the frontend keeps it after signing in
@@ -156,7 +178,7 @@ router.post('/register', validateApartmentCode, async (req, res) => {
     })
 
     await user.save()
-    if (user.email) await trySendVerificationEmail(user)
+    if (user.email) await trySendVerificationEmail(user, req.siteUrl)
 
     // Generate token
     const token = generateToken(user._id)
@@ -174,7 +196,7 @@ router.post('/register', validateApartmentCode, async (req, res) => {
 })
 
 // Login
-router.post('/login', async (req, res) => {
+router.post('/login', loginIpLimiter, loginAccountLimiter, async (req, res) => {
   try {
     const { username, password, apartmentCode } = req.body
 
@@ -340,7 +362,7 @@ router.post('/create-apartment', validateApartmentCode, checkApartmentCodeAvaila
     })
 
     await user.save()
-    if (user.email) await trySendVerificationEmail(user)
+    if (user.email) await trySendVerificationEmail(user, req.siteUrl)
 
     // Generate token
     const token = generateToken(user._id)
@@ -402,7 +424,7 @@ router.put('/email', authenticateToken, verificationEmailLimiter, async (req, re
       user.email = email
       user.emailVerified = false
       await user.save()
-      await trySendVerificationEmail(user)
+      await trySendVerificationEmail(user, req.siteUrl)
     }
 
     res.json({
@@ -428,7 +450,7 @@ router.post('/send-verification', authenticateToken, verificationEmailLimiter, a
       return res.status(400).json({ error: 'Your email is already verified' })
     }
 
-    await sendVerificationEmail(user)
+    await sendVerificationEmail(user, req.siteUrl)
     res.json({ success: true, message: 'Verification email sent' })
   } catch (error) {
     console.error('Send verification error:', error)
@@ -468,7 +490,7 @@ router.post('/request-password-reset', passwordResetRequestLimiter, async (req, 
 
   // After responding, so response time doesn't show whether an account matched
   try {
-    await requestPasswordReset(await getUserModel(), identifier)
+    await requestPasswordReset(await getUserModel(), identifier, req.siteUrl)
   } catch (error) {
     console.error('Request password reset error:', error)
   }
